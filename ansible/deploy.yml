@@ -1,0 +1,53 @@
+---
+- name: DevOps Final Project — деплой стека через Docker Compose
+  hosts: localhost
+  connection: local
+  become: true
+
+  vars:
+    deploy_dir: /opt/devops-final
+
+  tasks:
+    - name: Проверить, установлен ли Docker
+      ansible.builtin.command: docker --version
+      register: docker_check
+      failed_when: false
+      changed_when: false
+
+    - name: Установить Docker, если он не установлен
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+        update_cache: true
+      when: docker_check.rc != 0
+
+    - name: Убедиться, что Docker запущен и включён в автозагрузку
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Создать директорию деплоя /opt/devops-final
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Скопировать docker-compose.yml в директорию деплоя
+      ansible.builtin.copy:
+        src: docker-compose.yml
+        dest: "{{ deploy_dir }}/docker-compose.yml"
+        mode: "0644"
+
+    - name: Скопировать prometheus.yml в директорию деплоя
+      ansible.builtin.copy:
+        src: prometheus.yml
+        dest: "{{ deploy_dir }}/prometheus.yml"
+        mode: "0644"
+
+    - name: Поднять стек командой docker compose up -d
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ deploy_dir }}"
+      register: compose_up
+      changed_when: compose_up.stdout != ""
